@@ -401,6 +401,10 @@ tailscale ip -4
   ssh pi@100.x.y.z
   ```
 
+- **비대화형 SSH/SCP 인증 (`utils/askpass_rpi.bat`)**:
+  - `utils/ssh_rpi.ps1`과 `utils/scp_to_rpi.ps1`은 `utils/askpass_rpi.bat`을 자동으로 연동해 `pi` 비밀번호를 전달합니다.
+  - 자동화 스크립트나 에이전트 등에서 `ssh`/`scp`를 직접 비대화형으로 호출할 때는 대화형 입력에서 멈추지 않도록 `SSH_ASKPASS`에 `utils/askpass_rpi.bat`을 지정하세요(`SSH_ASKPASS_REQUIRE="force"`, `DISPLAY="1"`).
+
 ### 4) Tailscale 미사용 / 오프라인 환경 대체 접속법
 
 - **동일 Wi-Fi / 공유기(LAN) 접속 (표준 권장)**:

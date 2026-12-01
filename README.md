@@ -50,6 +50,7 @@ ssafy_embedded_pjt_setup/
 │   └── archive/                   # 이전 v2 USB/SWD 직결 설계 보관본
 │
 └── utils/                         # PC(Windows) 측 보조 유틸리티
+    ├── askpass_rpi.bat            # SSH_ASKPASS용 pi 계정 비대화형 비밀번호 인증 도우미
     ├── ssh_rpi.ps1                # 기기별 Tailscale IP(100.x.y.z) 또는 USB(10.12.194.1) 원격 SSH 접속기
     └── scp_to_rpi.ps1             # 펌웨어/파일 RPi5 원격 전송기 (SCP)
 ```
@@ -205,6 +206,20 @@ _(참고: 웹 브라우저의 [Tailscale 관리자 콘솔](https://login.tailsca
 ssh pi@100.x.y.z
 # 기본 패스워드: 1
 ```
+
+#### 방법 C: 비대화형 SSH/SCP·자동화에서 `pi` 비밀번호가 필요할 때 (`utils/askpass_rpi.bat`)
+
+`utils/ssh_rpi.ps1`와 `utils/scp_to_rpi.ps1`는 `utils/askpass_rpi.bat`을 자동으로 연동합니다.
+AI 에이전트, 자동화 스크립트, 또는 `ssh`/`scp` 직접 호출에서 `pi` 계정 비밀번호 입력이 필요한 경우에는 대화형 프롬프트에서 대기하지 말고 `utils/askpass_rpi.bat`을 `SSH_ASKPASS`로 지정하세요:
+
+```powershell
+$env:SSH_ASKPASS = (Resolve-Path .\utils\askpass_rpi.bat).Path
+$env:SSH_ASKPASS_REQUIRE = "force"
+$env:DISPLAY = "1"
+ssh -o StrictHostKeyChecking=no pi@100.x.y.z "hostname"
+```
+
+* 기기 비밀번호를 별도로 변경한 경우 로컬의 `utils/askpass_rpi.bat`만 본인 환경에 맞게 조정하고, 실제 비밀번호나 개인 IP는 문서·커밋에 직접 적지 마세요.
 
 ### 3) Tailscale 미사용 / 오프라인 환경 대체 접속 방법
 

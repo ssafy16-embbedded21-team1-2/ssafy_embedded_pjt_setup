@@ -122,6 +122,17 @@ $env:RPI_HOST = "100.x.y.z"
 .\utils\ssh_rpi.ps1 "uname -a"
 ```
 
+> [!TIP]
+> **`pi` 계정 비밀번호가 필요한 비대화형 실행**: `utils/ssh_rpi.ps1`과 `utils/scp_to_rpi.ps1`은 `utils/askpass_rpi.bat`을 자동으로 사용합니다.
+> 자동화 스크립트나 에이전트 등에서 `ssh`/`scp`를 직접 비대화형으로 실행할 때도 대화형 입력으로 대기하지 말고 아래와 같이 `utils/askpass_rpi.bat`을 `SSH_ASKPASS`로 지정하세요:
+>
+> ```powershell
+> $env:SSH_ASKPASS = (Resolve-Path .\utils\askpass_rpi.bat).Path
+> $env:SSH_ASKPASS_REQUIRE = "force"
+> $env:DISPLAY = "1"
+> ssh -o StrictHostKeyChecking=no pi@100.x.y.z "hostname"
+> ```
+
 ---
 
 ## 4단계. (선택) 팀원 간에 서로 다른 계정을 쓸 때 RPi 보드 공유하는 법
