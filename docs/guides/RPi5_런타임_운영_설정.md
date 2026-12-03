@@ -128,3 +128,26 @@ Agent의 `.env`는 변경 전 SHA-256과 대조해 보존 여부를 확인했습
 | 활성 CAN 부팅 설정 | 출고 DIP 기준 `spi0-1` + `spi1-1` (`can0` IRQ 25, `can1` IRQ 24, `500 kbit/s` `ERROR-ACTIVE`) |
 
 관련 검증 산출물은 원격 RPi 5의 `/var/backups/rpi5-can/recheck-20261117/cooler-verification.json` 및 `board-swap-verification.json`에 저장했습니다. 이 문서의 Docker 런타임 메모리 제한(`cgroup_enable=memory`) 및 `rpi5-agent-llama.service` 검증 자체는 2026-11-05 기존 보드 기준 기록이며, 교체 보드에서의 장시간 LLM 추론 재측정은 별도 확인이 필요합니다.
+
+## Sense HAT 일시 전환 및 CAN HAT 프로젝트 환경 복구
+
+실습 등을 위해 CAN HAT(`Seengreat RS485 Dual CAN I`)을 잠시 분리하고 Sense HAT을 사용할 때는 `GPIO24`·`GPIO25`(CAN 인터럽트 ↔ Sense HAT ATtiny88 `FRAME_INT`/`RESET`)와 SPI0/SPI1(`GPIO7..11`, `GPIO16..21`) 충돌을 방지하고, 백그라운드 `llama-server`(약 3.8 GiB RAM)·CAN 수집기·Agent 컨테이너를 함께 멈추어야 쾌적하고 안전합니다.
+
+`RPI5_Agent_Docker/deploy/systemd/rpi5_hat_mode.py`(`/usr/local/bin/rpi5-hat-mode`)를 사용하면 한 명령으로 전환과 원본 복구가 가능합니다.
+
+```bash
+# 1) 현재 상태 점검 (루트 권한 불필요)
+rpi5-hat-mode status
+
+# 2) Sense HAT 모드로 전환
+sudo rpi5-hat-mode sensehat
+#   - /etc/rpi5-hat-mode/config.txt.project 에 원본 /boot/firmware/config.txt 보존
+#   - dtparam=spi=on, spi1-3cs, mcp2515 비활성화 + dtoverlay=rpi-sense 활성화
+#   - rpi5-can0 / rpi5-hw-collector / rpi5-agent-llama 중지·비활성화 + Docker 컨테이너 stop
+sudo poweroff   # 전원 차단 후 CAN HAT 분리 -> Sense HAT 장착 -> 전원 인가
+
+# 3) 프로젝트(CAN HAT) 환경으로 복구
+sudo rpi5-hat-mode project
+#   - /etc/rpi5-hat-mode/config.txt.project 바이트 동일 복원 + 서비스·컨테이너 재기동
+sudo poweroff   # 전원 차단 후 Sense HAT 분리 -> CAN HAT 장착 -> 전원 인가
+```
