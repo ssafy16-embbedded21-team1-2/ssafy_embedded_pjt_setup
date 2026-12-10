@@ -5,7 +5,7 @@
 # 설치 항목:
 # 1. 시스템 필수 패키지 (build-essential, cmake, git, curl, wget 등)
 # 2. 임베디드 디버깅 툴체인 (openocd, gdb-multiarch, stlink-tools, pyocd, udev)
-# 3. llama.cpp 빌드 및 시스템 전역 설치 (/usr/local/bin)
+# 3. llama.cpp LTO(GGML_LTO=ON) 빌드 및 시스템 전역 설치 (/usr/local/bin, /usr/local/lib)
 # 4. 온디바이스 SLM 모델 다운로드 (Qwen 2.5 3B Instruct, Qwen 3 4B)
 # 5. 파이썬 진단 라이브러리 및 CMSIS Device Family Pack (DFP) 설치
 # 6. Docker Engine, Compose / Buildx 플러그인 및 사용자 권한 설정
@@ -42,6 +42,7 @@ log_error() {
 MODELS_DIR="${HOME}/models"
 SCRIPTS_DIR="${HOME}/scripts"
 LLAMA_SRC_DIR="${HOME}/llama.cpp"
+LLAMA_BUILD_DIR_NAME="build-lto"
 
 # ------------------------------------------------------------------------------
 # 0. 사전 점검 (OS, 아키텍처, 용량)
@@ -280,7 +281,7 @@ verify_docker_installation() {
 # 2. llama.cpp 소스 빌드 및 전역 설치
 # ------------------------------------------------------------------------------
 build_llama_cpp() {
-    log_info "llama.cpp 빌드 및 설치 시작..."
+    log_info "llama.cpp LTO 빌드 및 설치 시작..."
 
     if [ -d "$LLAMA_SRC_DIR" ]; then
         log_info "기존 llama.cpp 저장소 업데이트 ($LLAMA_SRC_DIR)..."
@@ -294,13 +295,43 @@ build_llama_cpp() {
         cd "$LLAMA_SRC_DIR"
     fi
 
-    # RPi5 (Cortex-A76 ARMv8.2-A) 최적화 빌드
-    log_info "CMake 설정 및 멀티코어($(nproc) 스레드) 컴파일 진행..."
-    cmake -B build -DCMAKE_BUILD_TYPE=Release
-    cmake --build build --config Release -j"$(nproc)"
+    # RPi5 (Cortex-A76 ARMv8.2-A) 네이티브 + LTO(링크 타임 최적화) 빌드
+    # - LTO 링크 단계는 메모리 사용량이 크므로 병렬도를 최대 2로 제한합니다.
+    # - 별도 빌드 디렉터리(build-lto)를 사용해 기존 비-LTO build/ 를 롤백용으로 보존합니다.
+    local build_dir="${LLAMA_SRC_DIR}/${LLAMA_BUILD_DIR_NAME}"
+    local jobs
+    jobs=$(nproc)
+    if (( jobs > 2 )); then
+        jobs=2
+    fi
+    log_info "CMake 설정(Release, GGML_NATIVE=ON, GGML_LTO=ON) 및 ${jobs} 스레드 컴파일 진행..."
+    cmake -S "$LLAMA_SRC_DIR" -B "$build_dir" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DGGML_NATIVE=ON \
+        -DGGML_LTO=ON \
+        -DGGML_BLAS=OFF
+    if ! grep -q '^GGML_LTO:BOOL=ON' "${build_dir}/CMakeCache.txt"; then
+        log_error "GGML_LTO=ON 설정이 적용되지 않았습니다. 컴파일러 LTO 지원을 확인하세요."
+        return 1
+    fi
+    cmake --build "$build_dir" --config Release -j"$jobs"
 
-    log_info "시스템 전역 설치 (/usr/local/bin)..."
-    sudo cmake --install build
+    log_info "시스템 전역 설치 (/usr/local/bin, /usr/local/lib)..."
+    # 서비스가 실행 중이면 공유 라이브러리 교체 전에 llama-server를 잠시 중지합니다.
+    local llama_service_was_active=0
+    if systemctl is-active --quiet rpi5-agent-llama.service 2>/dev/null; then
+        llama_service_was_active=1
+        sudo systemctl stop rpi5-agent-llama.service
+    fi
+    sudo cmake --install "$build_dir"
+    sudo ldconfig
+    if (( llama_service_was_active == 1 )); then
+        sudo systemctl start rpi5-agent-llama.service
+    fi
+
+    if ldd /usr/local/bin/llama-server 2>/dev/null | grep -E 'libllama|libggml' | grep -vq '/usr/local/lib/'; then
+        log_warn "llama-server가 /usr/local/lib 이외 경로의 라이브러리를 참조합니다. ldd 결과를 확인하세요."
+    fi
 
     log_success "llama.cpp 빌드 및 설치 완료: $(llama-cli --version 2>&1 | head -n 1)"
 }
@@ -473,7 +504,7 @@ usage() {
     echo "  --docker           Docker Engine + Compose / Buildx + docker 그룹 설정"
     echo "  --tools            임베디드 툴체인만 설치 (OpenOCD, GDB, stlink, pyocd, udev)"
     echo "  --targets          기존 PyOCD에 F103RB / G474RE 타깃 팩만 설치·검증"
-    echo "  --llama            llama.cpp만 빌드 및 전역 설치 (/usr/local/bin)"
+    echo "  --llama            llama.cpp를 LTO(GGML_LTO=ON)로 빌드 및 전역 설치 (/usr/local/bin, /usr/local/lib)"
     echo "  --model [TYPE]     모델 다운로드 ('qwen3b'(기본값), 'qwen3_4b', 'all')"
     echo "  --scripts          헬퍼 스크립트만 배포 (~/scripts)"
     echo "  --verify           현재 설치 상태 검증"
