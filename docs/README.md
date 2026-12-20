@@ -9,6 +9,7 @@
 | [`hardware/`](hardware) | RPi 5 CAN HAT 핀 점검·전압 측정·첫 CAN 통신 시험 기록, CLI 명령어, 부품 목록 |
 | [`benchmarks/`](benchmarks) | 온디바이스 SLM (`Qwen 2.5 3B`, `Qwen 3 4B`, `Gemma 3 1B`) 성능 비교 |
 | [`meetings/`](meetings) | CAN 통신 규약 합의 회의 템플릿, 아키텍처 호환성 분석 |
+| [`presentation/`](presentation) | 최종 발표 구상안, 시연 영상 스토리보드 및 개발 사진 체크리스트 |
 | [`학습자료/`](학습자료/README.md) | CAN · STM32 · SocketCAN · DBC · ISO-TP/UDS 단계별 온보딩 자료 |
 | [`board_records/`](board_records) | 실물 `NUCLEO-F103RB` 보드 수집 기록 (`collection.json`, `README.md`) |
 | [`archive/`](archive) | 이전 v2 USB/SWD 직결 설계 보관본 |
@@ -58,3 +59,7 @@
 * [회의 이미지.tldr](<meetings/회의 이미지.tldr>) — 회의 아키텍처 스케치 원본 (`tldraw`)
 * [학습자료/README.md](학습자료/README.md) — CAN/STM32/SocketCAN/UDS 학습 자료 5부작 목차
 * [%28OLD%29아키텍처_v2_RPi-STM32_진단Agent.md](archive/%28OLD%29아키텍처_v2_RPi-STM32_진단Agent.md) — 이전 v2 USB/SWD 직결 설계 보관본
+
+## 6. 최종 발표 (`presentation/`)
+
+* [최종_발표_구상안.md](presentation/최종_발표_구상안.md) — 10분(목표 9분 30초) 최종 발표 슬라이드 구성, 사전 녹화 시연 영상 4종 기획 및 개발 사진 체크리스트
